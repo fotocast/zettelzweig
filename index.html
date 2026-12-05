@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="robots" content="noindex">
+  <title>Zettelzweig</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0b1220; --ink: #eef2fa; --muted: #98a5bd; --accent: #e8c36a; --accent-ink: #2a2116; --line: rgba(220, 230, 255, .12); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: grid; place-items: center; padding: 16px;
+      background: radial-gradient(ellipse at 50% 0%, #17233d 0%, var(--bg) 65%); color: var(--ink);
+      font: 15px/1.45 Inter, -apple-system, system-ui, sans-serif; text-align: center;
+    }
+    .card {
+      width: min(380px, 100%); padding: 32px 24px 26px; border-radius: 22px;
+      background: rgba(19, 28, 46, .9); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+    }
+    h1 { margin: 0 0 6px; font: 700 52px/1 Caveat, cursive; color: var(--accent); }
+    p { margin: 8px 0; color: var(--muted); }
+    .spin {
+      width: 34px; height: 34px; margin: 18px auto 6px; border-radius: 50%;
+      border: 3px solid var(--line); border-top-color: var(--accent); animation: r 0.9s linear infinite;
+    }
+    @keyframes r { to { transform: rotate(360deg); } }
+    a.go {
+      display: inline-block; margin-top: 14px; padding: 13px 22px; border-radius: 12px;
+      background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none;
+    }
+    small { display: block; margin-top: 16px; color: var(--muted); font-size: 12px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Zettelzweig</h1>
+    <div id="wait">
+      <div class="spin"></div>
+      <p>Du wirst zum Zweig weitergeleitet …</p>
+    </div>
+    <div id="off" hidden>
+      <p>Der Zweig ist gerade nicht online.<br>Schau später noch einmal vorbei.</p>
+    </div>
+    <a class="go" id="go" href="#" hidden>Zum Zweig</a>
+    <small id="when"></small>
+  </main>
+
+  <script>
+    'use strict';
+    // Die aktuelle Tunnel-Adresse steht in url.json. Sie wird über die GitHub-API gelesen,
+    // weil GitHub Pages Dateien bis zu 10 Minuten zwischenspeichert.
+    const owner = location.hostname.split('.')[0];
+    const repo = location.pathname.split('/').filter(Boolean)[0] || location.hostname;
+    const show = (id, on) => { document.getElementById(id).hidden = !on; };
+
+    async function fromApi() {
+      const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/url.json?t=${Date.now()}`,
+        { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+      if (!r.ok) throw new Error('api ' + r.status);
+      return r.json();
+    }
+    async function fromPages() {
+      const r = await fetch('url.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('pages ' + r.status);
+      return r.json();
+    }
+
+    (async () => {
+      let d = null;
+      try { d = await fromApi(); } catch (_) { try { d = await fromPages(); } catch (_) { /* nichts gefunden */ } }
+      const url = d && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(d.url || '') ? d.url : null;
+      if (!url || d.online === false) { show('wait', false); show('off', true); return; }
+      const go = document.getElementById('go');
+      go.href = url; show('go', true);
+      if (d.updated) document.getElementById('when').textContent =
+        'Adresse aktualisiert: ' + new Date(d.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      location.replace(url + location.hash);
+    })();
+  </script>
+</body>
+</html>
